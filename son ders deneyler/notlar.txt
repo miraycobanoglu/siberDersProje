@@ -1,0 +1,51 @@
+Deney 1 – Wireshark ile Paket Yakalama
+Wireshark programını açarak aktif ağ arayüzümü seçtim ve paket yakalama işlemini başlattım. Normal internet kullanımı sırasında oluşan trafiği kaydettim. Yakalamayı durdurarak dosyayı PCAPNG formatında kaydettim. Paket sayısını ve kullanılan protokolleri belirledim.
+
+Deney 2 – PCAP Analizi
+Kaydettiğim PCAPNG dosyasını Python tabanlı Mini SIEM programına aktardım. TShark aracılığıyla paketleri analiz ettim. Programın oluşturduğu güvenlik alarmlarını, toplam paket sayısını ve bilinen ARP IP adreslerini kontrol ettim.
+
+Deney 3 – Canlı Analiz
+TShark üzerinden aktif ağ arayüzümü seçerek canlı trafik analizini başlattım. Normal internet trafiği sırasında Mini SIEM programının paketleri anlık olarak analiz etmesini ve oluşturduğu uyarıları gözlemledim. Canlı analiz ile kayıtlı PCAP analizi arasındaki farkları karşılaştırdım.
+
+Deney 4 – Alarmların Wireshark ile Doğrulanması
+Mini SIEM tarafından oluşturulan alarmları doğrulamak için PCAP dosyamı Wireshark'ta açtım. ARP, ICMP, TCP, DNS ve SSDP/HTTP trafiğini filtreler kullanarak inceledim. M-SEARCH isteğini tespit ederek kaynak ve hedef IP adreslerini, paket numarasını ve protokol bilgilerini kontrol ettim.
+
+Deney 5 – Sliding Time Window ve Eşik Değerleri
+Mini SIEM kodundaki zaman penceresini ve alarm eşiklerini inceledim. Aynı PCAP dosyasını varsayılan, düşük ve yüksek eşik değerleriyle tekrar analiz ettim. Eşik değerlerinin alarm sayısına etkisini karşılaştırdım. False Positive ve False Negative kavramlarının sonuçlar üzerindeki etkisini değerlendirdim.
+
+Deney 6 – SOC Analisti Vaka Raporu
+Mini SIEM tarafından oluşturulan PLAINTEXT_HTTP alarmını vaka olarak seçtim. İlgili trafiği Wireshark üzerinde filtreleyerek analiz ettim. M-SEARCH isteğinin SSDP protokolü üzerinden UDP kullanılarak gönderildiğini tespit ettim. Kaynak ve hedef IP adreslerini, paket numarasını ve zaman bilgisini kaydettim. Trafiğin normal UPnP cihaz keşif işleminden kaynaklanabileceğini değerlendirerek risk analizi ve müdahale önerilerini içeren vaka raporumu hazırladım.
+
+
+değerlendirme sorularına baktım.
+
+1. Wireshark ile Mini SIEM arasındaki fark nedir?
+Wireshark ağ paketlerini yakalamak ve detaylı incelemek için kullanılır. Mini SIEM ise paketleri belirli güvenlik kurallarına göre analiz ederek otomatik alarm üretir.
+
+2. TShark ne işe yarar?
+Wireshark'ın komut satırı sürümüdür. Ağ paketlerini yakalamak, okumak ve analiz etmek için kullanılır.
+
+3. Sliding Time Window neden kullanılır?
+Belirli bir zaman aralığındaki trafik yoğunluğunu takip etmek ve kısa sürede gerçekleşen şüpheli aktiviteleri tespit etmek için kullanılır.
+
+4. SYN ve ACK bayraklarının anlamı nedir?
+SYN, TCP bağlantısını başlatmak için kullanılır. ACK ise karşı taraftan gelen verinin veya bağlantı isteğinin alındığını onaylar.
+
+5. ARP eşleşme değişimi kesin saldırı kanıtı mıdır?
+Hayır. Ağ cihazı değişikliği veya DHCP işlemleri gibi normal nedenlerle de oluşabilir.
+
+6. HTTP 401 yanıtı neden tek başına saldırı göstergesi değildir?
+Çünkü 401, kimlik doğrulamanın başarısız olduğunu belirtir. Kullanıcının yanlış şifre girmesi gibi normal durumlarda da oluşabilir.
+
+7. HTTPS içindeki HTTP istekleri neden normal yakalamada okunamaz?
+Çünkü HTTPS, verileri TLS ile şifreler. Şifre çözme işlemi olmadan isteklerin içeriği okunamaz.
+
+8. Eşik değerinin düşürülmesi hangi riski artırır?
+Yanlış alarm (False Positive) riskini artırır. Normal trafik de şüpheli olarak algılanabilir.
+
+9. SIEM, IDS ve SOC arasındaki fark nedir?
+- SIEM: Güvenlik kayıtlarını toplar, analiz eder ve alarm üretir.
+- IDS: Ağdaki veya sistemdeki şüpheli aktiviteleri tespit eder.
+- SOC: Güvenlik olaylarını takip eden, analiz eden ve müdahale eden ekip veya merkezdir.
+10. Bir alarmı doğrulamak için hangi ek deliller gerekir?
+Wireshark paket kayıtları, kaynak ve hedef IP adresleri, zaman bilgileri, protokol detayları ve olayla ilgili diğer ağ kayıtları incelenmelidir.

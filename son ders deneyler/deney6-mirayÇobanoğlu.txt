@@ -1,0 +1,42 @@
+# DENEY 6 – SOC ANALİSTİ VAKA RAPORU
+
+**1. Olay Zamanı**
+
+08.12.2026 – 12:50:40.473106
+
+**2. Kaynak / Hedef IP**
+
+- Kaynak IP: 172.16.107.37
+- Hedef IP: 239.255.255.250
+
+**3. Protokol ve OSI Katmanı**
+
+SSDP (Simple Service Discovery Protocol), UDP üzerinden çalışmaktadır. OSI uygulama katmanında (7. katman) değerlendirilir.
+
+**4. Alarm Türü**
+
+PLAINTEXT_HTTP – LOW
+
+**5. Wireshark Paket Numarası**
+
+15
+
+**6. Gözlenen Delil**
+
+Mini SIEM tarafından 172.16.107.37 kaynak IP adresinden M-SEARCH metodu kullanan bir istek tespit edilmiştir. Wireshark incelemesinde 15 numaralı paketin SSDP protokolünü kullandığı, hedef adresinin 239.255.255.250 olduğu ve paket uzunluğunun 179 byte olduğu görülmüştür. Aynı filtreyle toplam 8 paket görüntülenmiştir.
+
+**7. Alternatif Normal Açıklama**
+
+M-SEARCH isteği, UPnP protokolü kapsamında ağ üzerindeki cihazların keşfedilmesi amacıyla kullanılmaktadır. Bu trafik bilgisayar, yazıcı, akıllı televizyon veya diğer ağ cihazlarının normal cihaz keşif işlemlerinden kaynaklanabilir.
+
+**8. Risk Değerlendirmesi**
+
+Mini SIEM tarafından açık metin HTTP alarmı oluşturulmuş olsa da Wireshark incelemesinde trafiğin SSDP olduğu görülmüştür. Bu trafik tek başına kötü amaçlı bir etkinlik veya saldırı kanıtı değildir. Ancak ağdaki cihaz keşif trafiğinin kontrol edilmesi güvenlik açısından önemlidir. Olay düşük seviyeli uyarı olarak değerlendirilmiştir.
+
+**9. Önerilen Müdahale**
+
+Ağdaki UPnP hizmetlerinin gerekliliği kontrol edilmeli, kullanılmayan hizmetler devre dışı bırakılmalı ve ağ trafiği düzenli olarak izlenmelidir. Bilinmeyen cihazlardan gelen beklenmeyen istekler ayrıca incelenmelidir.
+
+**Sonuç**
+
+Bu deneyde Mini SIEM tarafından oluşturulan PLAINTEXT_HTTP alarmı Wireshark kullanılarak incelenmiştir. İnceleme sonucunda ilgili paketin SSDP protokolü üzerinden gönderilen bir M-SEARCH isteği olduğu doğrulanmıştır. Trafiğin normal UPnP cihaz keşif faaliyetinden kaynaklanabileceği değerlendirilmiş ve alarmın kesin bir saldırı kanıtı olmadığı sonucuna ulaşılmıştır.
