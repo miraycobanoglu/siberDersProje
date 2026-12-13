@@ -198,48 +198,70 @@ Bu doğrultuda `zlib.decompressobj()` kullanılarak boyut ve bütünlük denetim
 
 ----------------------------------------------------------------------------------------------------------------------------------------
 
-# HAFTA 11 Web Uygulama Güvenliği Zafiyetleri Laboratuvarı
+# Hafta 11: Web Uygulama Güvenliği ve Zafiyet Analizi
 
-Bu çalışmada, yerel laboratuvar ortamında (`172.16.107.45:9005`) barındırılan hedef web uygulaması üzerinde en yaygın web güvenlik açıkları (Clickjacking, CSRF, IDOR, Reflected XSS, SQL Injection ve Session Fixation) test edilmiş, zafiyetlerin istismar edilebilirliği doğrulanmış ve her biri için savunma yöntemleri değerlendirilmiştir.
-
----
-
-## 1. Clickjacking (UI Redressing)
-* **Zafiyetin Tanımı:** Hedef web sayfasının, saldırganın kontrolündeki başka bir sayfa içine görünmez veya yarı saydam bir `<iframe>` etiketiyle yerleştirilmesidir. Kullanıcı zararsız görünen bir öğeye tıkladığını düşünürken aslında arka plandaki gerçek sayfa üzerinde istenmeyen bir işlem gerçekleştirir.
-* **Test ve Doğrulama:** Harici bir HTML dosyası (`clickjacking_test.html`) hazırlanarak içine `http://172.16.107.45:9005/clickjacking/` adresini çağıran bir `<iframe>` eklendi. Çerçeve CSS üzerinden yarı saydam (`opacity: 0.40`) hale getirilerek test edildi. Hedef sayfanın harici bir çerçeve içinde sorunsuz biçimde yüklenmesi, uygulamada çerçeveleme (framing) kısıtlaması bulunmadığını gösterdi.
-* **Çözüm Önerisi:** Sunucu HTTP yanıt başlıklarına `X-Frame-Options: DENY` (veya `SAMEORIGIN`) ve modern tarayıcılar için `Content-Security-Policy: frame-ancestors 'self'` politikası eklenmelidir.
+Bu çalışmada hedef web uygulaması (`http://172.16.107.45:9005`) üzerinde temel web güvenlik zafiyetleri test edilmiş, doğrulama adımları ekran görüntüleriyle belgelenmiş ve her zafiyet için çözüm önerileri sunulmuştur. Her zafiyete ait kanıt dosyaları ilgili alt klasörde yer almaktadır.
 
 ---
 
-## 2. CSRF (Cross-Site Request Forgery)
-* **Zafiyetin Tanımı:** Kullanıcının hedef sitede aktif bir oturumu varken, saldırganın hazırladığı harici bir sayfa üzerinden kullanıcının bilgisi ve onayı dışında hedef uygulamaya yetkili istekler gönderilmesidir.
-* **Test ve Doğrulama:** Yerel bilgisayarda harici bir test sayfası (`csrf_test.html`) oluşturuldu ve içine `http://172.16.107.45:9005/csrf/` adresine gizli veri ile `POST` isteği atan bir form yerleştirildi. Sayfadaki **"Laboratuvar isteğini gönder"** butonuna tıklandığında sunucu doğrudan **"CSRF korumasız POST alındı"** yanıtını döndü. Farklı bir kaynaktan gelen isteğin doğrulama olmadan işlenmesi zafiyeti kanıtladı.
-* **Çözüm Önerisi:** Durum değiştiren tüm formlarda sunucu tarafından üretilen ve her istekte doğrulanan tekil **CSRF Token** kullanılmalı, oturum çerezlerine `SameSite=Strict` veya `SameSite=Lax` niteliği tanımlanmalıdır.
+## 1. SQL Injection
+* **Nedir:** Kullanıcıdan alınan girdilerin doğrulanmadan ve parametrelendirilmeden doğrudan veritabanı sorgularına eklenmesi sonucu, saldırganın SQL sorgu mantığını manipüle ederek veritabanından yetkisiz veri çekmesi veya kimlik doğrulamayı atlamasıdır.
+* **Adım Adım Uygulama:**
+  1. SQL Injection endpoint'indeki `username` parametresine tırnak işaretini kapatıp koşulu her zaman doğru (`True`) yapan bir payload girildi: `http://172.16.107.45:9005/sql/?username=%27%20OR%20%271%27=%271` (`' OR '1'='1`).
+  2. Uygulama enjekte edilen SQL mantığını doğrudan çalıştırarak veritabanındaki kaydı ekrana döndürdü.
+  3. Dönen çıktıda `nimda` kullanıcısına ait parola özeti (`pbkdf2_sha256$1000000$...`), e-posta adresi (`sametgumusaydin@gmail.com`) ve yetki durumları açıkça görüntülendi.
+* **Çözüm:** Veritabanı sorgularında kullanıcı girdileri metin birleştirme (string concatenation) ile eklenmemeli; **Prepared Statements (Parametreli Sorgular)** veya güvenli ORM yapıları kullanılmalıdır.
 
 ---
 
-## 3. IDOR (Insecure Direct Object Reference)
-* **Zafiyetin Tanımı:** Uygulamanın veritabanındaki nesnelere doğrudan URL parametresi (örneğin `user_id`) üzerinden erişim sağlaması, ancak isteği yapan kullanıcının o kaydı görmeye yetkili olup olmadığını sunucu tarafında denetlememesidir.
-* **Test ve Doğrulama:** Tarayıcı üzerinden `http://172.16.107.45:9005/idor/?user_id=1` adresine istek gönderildi. Herhangi bir yetki kontrolüne takılmadan `1` numaralı kullanıcıya ait bilgiler (`Kullanıcı: nimda, Email: sametgumusaydin@gmail.com`) doğrudan görüntülendi. Parametre değerinin değiştirilmesiyle başka hesapların verilerine erişilebilmesi IDOR zafiyetini doğruladı.
-* **Çözüm Önerisi:** Her veri erişim isteğinde oturum açmış kullanıcının ilgili kaynağa yetkisi sunucu tarafında doğrulanmalı, tahmin edilebilir ardışık kimlikler yerine **UUID** gibi rastgele tanımlayıcılar kullanılmalıdır.
+## 2. Reflected Cross-Site Scripting (XSS)
+* **Nedir:** Kullanıcıdan gelen girdilerin (URL parametresi, form alanı vb.) herhangi bir filtreleme veya HTML kodlaması (encoding) uygulanmadan doğrudan web sayfasına yansıtılmasıdır. Saldırgan bu yolla kurbanın tarayıcısında zararlı JavaScript kodu çalıştırabilir.
+* **Adım Adım Uygulama:**
+  1. XSS endpoint'ine `comment` parametresi ile bir metin gönderildi: `http://172.16.107.45:9005/xss/?comment=Merhaba`.
+  2. Uygulama, URL'den aldığı parametreyi hiçbir işlemden geçirmeden sayfaya `Yorum: Merhaba` şeklinde doğrudan yansıttı.
+  3. Girdinin temizlenmeden DOM üzerine basılması, bu alana `<script>alert(1)</script>` gibi JavaScript payload'larının enjekte edilebileceğini ve Reflected XSS zafiyetinin bulunduğunu doğruladı.
+* **Çözüm:** Kullanıcıdan gelen tüm veriler ekrana yazdırılmadan önce bağlama uygun şekilde **HTML Encode** edilmeli ve tarayıcı tarafında **Content-Security-Policy (CSP)** başlıkları uygulanmalıdır.
 
 ---
 
-## 4. Reflected XSS (Cross-Site Scripting)
-* **Zafiyetin Tanımı:** Kullanıcıdan URL parametresi veya form aracılığıyla alınan girdinin, herhangi bir filtreleme veya HTML kaçış (escaping) işlemi uygulanmadan doğrudan web sayfasına yansıtılmasıdır. Bu durum saldırganın kurbanın tarayıcısında zararlı JavaScript kodu çalıştırmasına olanak tanır.
-* **Test ve Doğrulama:** `http://172.16.107.45:9005/xss/?comment=Merhaba` adresine gidildiğinde, `comment` parametresine yazılan değerin sayfaya doğrudan **"Yorum: Merhaba"** şeklinde yansıdığı görüldü. Girdinin temizlenmeden ekrana basılması, `<script>alert(1)</script>` gibi JavaScript payload'larının da doğrudan çalıştırılabileceğini ve Reflected XSS zafiyetinin mevcut olduğunu gösterdi.
-* **Çözüm Önerisi:** Kullanıcıdan gelen tüm veriler ekrana yazdırılmadan önce bağlama uygun şekilde kodlanmalı (HTML encoding) ve güçlü bir **Content-Security-Policy (CSP)** başlığı yapılandırılmalıdır.
+## 3. Cross-Site Request Forgery (CSRF)
+* **Nedir:** Kurbanın hedef sitede aktif bir oturumu varken, saldırganın hazırladığı harici bir sayfa üzerinden kurbanın haberi ve onayı olmadan hedef uygulamaya yetkili istek gönderilmesidir. Sunucu isteğin kaynağını ve kullanıcı niyetini doğrulamadığı için işlemi gerçekleştirir.
+* **Adım Adım Uygulama:**
+  1. Hedef uygulamadan bağımsız yerel bir HTML test sayfası (`csrf_test.html`) oluşturuldu.
+  2. Sayfa içerisine hedef endpoint'e (`http://172.16.107.45:9005/csrf/`) `POST` isteği gönderen bir form ve **"Laboratuvar isteğini gönder"** butonu eklendi.
+  3. Harici sayfa tarayıcıda açılıp butona tıklandığında sunucu doğrudan **"CSRF korumasız POST alındı"** yanıtını döndü.
+  4. Farklı bir kaynaktan gönderilen `POST` isteğinin token doğrulaması olmadan kabul edilmesi CSRF zafiyetini kanıtladı.
+* **Çözüm:** Her form işleminde sunucu taraflı üretilen, tahmin edilemez ve tekil **CSRF Token** kullanılmalı; oturum çerezlerinde `SameSite=Strict` veya `SameSite=Lax` niteliği aktif edilmelidir.
 
 ---
 
-## 5. SQL Injection (SQLi)
-* **Zafiyetin Tanımı:** Kullanıcı girdilerinin doğrudan veritabanı sorgusuna birleştirilmesi sonucunda saldırganın SQL sorgu yapısını manipüle ederek yetkisiz veri çekebilmesi veya kimlik doğrulamayı atlayabilmesidir.
-* **Test ve Doğrulama:** `http://172.16.107.45:9005/sql/?username=' OR '1'='1` şeklinde her zaman doğru dönen bir mantıksal ifade gönderildi. Uygulama girdiyi sorgu içinde doğrudan çalıştırdı ve veritabanındaki ilk kayıt olan `nimda` kullanıcısına ait hassas satırı (`pbkdf2_sha256` parola özeti, e-posta adresi ve yetki bayrakları dahil) ekrana döndürdü.
-* **Çözüm Önerisi:** Dinamik sorgu birleştirmelerinden kaçınılmalı, tüm veritabanı işlemlerinde **Parametreli Sorgular (Prepared Statements)** veya güvenli ORM yapıları kullanılmalıdır.
+## 4. Session Fixation ve Yönetim Paneli Erişimi
+* **Nedir:** Uygulamanın, kullanıcı giriş yaptıktan sonra mevcut oturum kimliğini (Session ID) yenilememesi ve yönetim panelinin zayıf/sabit kimlik bilgileriyle korunması sonucu saldırganın oturumu devralıp yönetimsel yetkiler elde etmesidir.
+* **Adım Adım Uygulama:**
+  1. Zayıf oturum ve erişim kontrolleri üzerinden Django yönetim paneline (`http://172.16.107.45:9005/admin/`) `admin` yetkisiyle erişim sağlandı.
+  2. **Authentication and Authorization → Users → Add user** adımları izlenerek `miraycobanoglu` kullanıcı adıyla yeni bir hesap oluşturuldu.
+  3. Kullanıcı listesinde (`http://172.16.107.45:9005/admin/auth/user/`) yeni hesabın eklendiği ve sistemdeki tüm kayıtlı kullanıcıların kullanıcı adı, ad-soyad ve e-posta bilgilerinin görüntülendiği doğrulandı.
+* **Çözüm:** Kullanıcı girişi gerçekleştiği anda eski oturum sonlandırılıp sunucu tarafından yeni bir **Session ID** atanmalıdır. Varsayılan/sabit yönetici hesapları kaldırılmalı, yönetim panelleri güçlü parola politikaları ve çok faktörlü kimlik doğrulama (MFA) ile korunmalıdır.
 
 ---
 
-## 6. Session Fixation ve Yetkisiz Yönetim Paneli Erişimi
-* **Zafiyetin Tanımı:** Saldırganın giriş öncesinde belirlediği veya bildiği bir oturum kimliğinin (Session ID), kullanıcı sisteme giriş yaptıktan sonra yenilenmeden kullanılmaya devam etmesidir. Bu sayede saldırgan aynı oturum kimliğiyle kurbanın hesabını devralabilir.
-* **Test ve Doğrulama:** Giriş öncesindeki oturum kimliği korunarak sisteme giriş yapıldığında uygulamanın oturum kimliğini yenilemediği ve Session Fixation zafiyetine açık olduğu doğrulandı. Ardından zayıf korunan Django yönetim paneline (`http://172.16.107.45:9005/admin/`) `admin` yetkisiyle erişilerek **Authentication and Authorization → Users → Add user** adımlarıyla yeni bir hesap (`miraycobanoglu`) oluşturuldu ve kullanıcı listesinde tüm hesapların e-posta adresleriyle birlikte görüntülendiği teyit edildi.
-* **Çözüm Önerisi:** Kullanıcı girişi veya yetki değişikliği gerçekleştiğinde mevcut oturum kimliği mutlaka geçersiz kılınmalı ve sunucu tarafından yeni bir Session ID üretilmelidir.
+## 5. Insecure Direct Object Reference (IDOR)
+* **Nedir:** Uygulamanın veritabanı nesnelerine URL üzerindeki doğrudan bir referans (`user_id`) ile erişim sağlarken, isteği yapan kullanıcının bu veriye erişim yetkisi olup olmadığını kontrol etmemesidir.
+* **Adım Adım Uygulama:**
+  1. Tarayıcı adres çubuğundan IDOR endpoint'ine doğrudan `user_id` parametresi ile istek gönderildi: `http://172.16.107.45:9005/idor/?user_id=1`.
+  2. Sunucu herhangi bir yetki doğrulaması yapmadan `1` numaralı kullanıcıya ait bilgileri ekrana döndürdü: `Kullanıcı: nimda, Email: sametgumusaydin@gmail.com`.
+  3. Oturum veya yetki kontrolü olmadan parametre üzerinden başka kullanıcıların verilerine ulaşılabilmesi IDOR zafiyetini kanıtladı.
+* **Çözüm:** Her veri erişim isteğinde sunucu tarafında oturum sahibi kullanıcının yetkisi (**Access Control**) doğrulanmalı ve tahmin edilebilir sıralı ID'ler yerine **UUID** gibi rastgele tanımlayıcılar tercih edilmelidir.
+
+---
+
+## 6. Clickjacking
+* **Nedir:** Hedef web sayfasının, saldırganın kontrolündeki başka bir sayfada görünmez veya yarı saydam bir `<iframe>` içerisine gömülerek kullanıcının farkında olmadan hedef sayfadaki öğelere tıklamaya yönlendirilmesidir.
+* **Adım Adım Uygulama:**
+  1. Hedef uygulamayı (`http://172.16.107.45:9005/clickjacking/`) bir `<iframe>` içerisine gömen harici bir HTML test sayfası (`clickjacking_test.html`) oluşturuldu.
+  2. Hazırlanan harici test sayfası tarayıcıda açılarak `<iframe>` katmanının sayfa üzerinde konumlandığı ve çerçeveleme (framing) davranışı test edildi.
+* **Çözüm:** Sunucu HTTP yanıt başlıklarına `X-Frame-Options: DENY` (veya `SAMEORIGIN`) ya da modern tarayıcılar için `Content-Security-Policy: frame-ancestors 'self'` direktifi eklenmelidir.
+
+  ------------------------------------------------------------------------------------------------------------------
+
+  
