@@ -264,4 +264,46 @@ Bu çalışmada hedef web uygulaması (`http://172.16.107.45:9005`) üzerinde te
 
   ------------------------------------------------------------------------------------------------------------------
 
-  
+# SON DERS DENEYLER --> Mini SIEM v2: Wireshark ve TShark ile Ağ Trafiği Analizi
+
+## Genel Bakış
+Bu laboratuvar çalışmasında, **Wireshark** ve **TShark** kullanılarak yakalanan ağ trafiğinin Python tabanlı kural motoru (`mini_siem_v2.py`) ile analiz edilmesi, üretilen güvenlik alarmlarının paket düzeyinde doğrulanması ve **yanlış alarm (False Positive / False Negative)** kavramlarının anlaşılması amaçlanmıştır. Uygulama tam kapsamlı bir kurumsal SIEM değil, eğitim amaçlı kural tabanlı bir ağ tespit motorudur.
+
+## Kullanılan Araçlar
+* **Python 3** (`mini_siem_v2.py`)
+* **Wireshark** (Paket yakalama ve görsel analiz)
+* **TShark** (Komut satırı üzerinden paket okuma ve canlı analiz)
+
+---
+
+## Yapılan Deneyler
+
+### 1. Deney 1 — Wireshark ile Paket Yakalama
+* **Amacı:** Analiz edilecek örnek ağ trafiğini oluşturmak ve kayıt altına almak.
+* **Nasıl Yapıldı:** Wireshark üzerinden aktif ağ arayüzü (Ethernet/Wi-Fi) seçilerek 30–60 saniyelik normal internet trafiği yakalandı ve `trafik.pcapng` adıyla `mini_siem_v2.py` ile aynı klasöre kaydedildi. Arayüz adı, toplam paket sayısı ve gözlemlenen temel protokoller not edildi.
+
+### 2. Deney 2 — PCAP Dosyası Analizi (Çevrimdışı Analiz)
+* **Amacı:** Kaydedilmiş ağ trafiğini kural tabanlı tespit motorundan geçirerek olası anormallikleri ve alarmları görmek.
+* **Nasıl Yapıldı:** Terminalden `python mini_siem_v2.py --pcap trafik.pcapng` komutu çalıştırıldı. Program paketleri TShark üzerinden okuyup kuralları uyguladı; toplam paket, alarm ve bilinen ARP IP sayılarını raporladı. Alarm oluşması durumunda kayıtlar `siem_alerts.log` dosyasına yazıldı.
+
+### 3. Deney 3 — Canlı Trafik Analizi
+* **Amacı:** Kayıtlı dosya analizi ile gerçek zamanlı ağ izleme arasındaki farkı gözlemlemek.
+* **Nasıl Yapıldı:** `tshark -D` ile arayüzler listelendi ve `python mini_siem_v2.py --interface <arayüz>` komutuyla canlı trafik dinlendi. Normal trafik akarken oluşan çıktılar anlık olarak takip edildi ve `Ctrl+C` ile durduruldu.
+
+### 4. Deney 4 — Alarmların Wireshark ile Doğrulanması
+* **Amacı:** Otomatik üretilen alarmlara körü körüne güvenmek yerine, ilgili paketleri Wireshark'ta inceleyerek gerçekten bir anomali olup olmadığını kanıtlamak.
+* **Nasıl Yapıldı:** `trafik.pcapng` dosyası Wireshark'ta açıldı. `arp`, `icmp`, `tcp.flags.syn == 1 && tcp.flags.ack == 0`, `dns.flags.response == 0`, `http.request`, `http.response.code == 401` gibi Display Filter ifadeleriyle protokoller incelendi; paket numarası, zaman ve başlık bilgileri üzerinden doğrulama yapıldı.
+
+### 5. Deney 5 — Sliding Time Window ve Eşik Değerleri
+* **Amacı:** Zaman penceresi (`WINDOW = 10` saniye) ve eşik (threshold) değerlerinin alarm hassasiyetini nasıl etkilediğini görmek.
+* **Nasıl Yapıldı:** Aynı PCAP dosyası sırasıyla **varsayılan**, **düşük (3)** ve **yüksek (100)** eşik değerleriyle analiz edilerek alarm sayıları karşılaştırıldı. Eşiği düşürmenin gereksiz alarmları (**False Positive**), yükseltmenin ise gerçek olayları kaçırma riskini (**False Negative**) nasıl artırabileceği değerlendirildi.
+
+### 6. Deney 6 — SOC Analisti Vaka Raporu
+* **Amacı:** Teknik paket bulgularını bir güvenlik analisti (SOC) bakış açısıyla yorumlayıp raporlamak.
+* **Nasıl Yapıldı:** Analizden seçilen bir alarm veya normal trafik gözlemi için; olay zamanı, kaynak/hedef IP, protokol ve OSI katmanı, paket numarası, gözlenen delil, alternatif normal açıklama (ör. DHCP kaynaklı MAC değişimi), risk değerlendirmesi ve müdahale önerisi içeren bir vaka raporu hazırlandı.
+
+---
+
+## Notlar ve Sınırlamalar
+* Çalışma yalnızca izinli yerel trafik veya sağlanan PCAP dosyaları üzerinde yapılmış, aktif saldırı/tarama gerçekleştirilmemiştir.
+* `mini_siem_v2.py` IPv4 ağırlıklı ve sezgisel kurallarla çalışır; TLS trafiğini çözme (decryption) veya otomatik engelleme özelliği içermez.
