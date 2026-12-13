@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Clickjacking Testi</title>
+    <style>
+        iframe {
+            width: 800px;
+            height: 400px;
+            opacity: 0.40;
+        }
+    </style>
+</head>
+<body>
+    <h2>Harici test sayfası</h2>
+    <iframe src="http://172.16.107.45:9005/clickjacking/"></iframe>
+</body>
+</html>
