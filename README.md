@@ -108,3 +108,29 @@ Yazılım geliştirme, siber güvenlik araçları yazımı ve sistem yönetimi s
 2. **Dosyayı Otomatik Oluşturur:** Kullanıcının girdiği dosya adıyla sistemde sıfırdan bir dosya oluşturur ve içine başlık formatında dosya ismini ekler (`echo "# $FILE_NAME" > "$FILE_NAME"`).
 3. **Yerel Git Deposunu Hazırlar:** Bulunulan dizinde `git init` ile Git yapısını başlatır, dosyayı `git add` ile takibe alır, `git commit -m "first commit"` ile ilk kaydı oluşturur ve ana dalı `git branch -M main` olarak ayarlar.
 4. **Uzak Depoyu Bağlar ve Yükler (Push):** Varsa çakışan eski remote adresini temizler (`git remote remove origin 2>/dev/null`), kullanıcının verdiği bağlantıyı `git remote add origin "$REPO_URL"` ile ekler ve `git push -u origin main` komutuyla dosyayı doğrudan GitHub repoya aktarır. İşlem başarıyla bittiğinde ekrana tebrik mesajı verir
+
+
+-----------------------------------------------------------------------------------------------------------------------
+
+
+# Hafta 8: ICMP Spoofing ve Ortadaki Adam (MITM) Saldırısı
+
+## Genel Bakış
+Ağ üzerindeki cihazlar iletişim kurarken, gelen paketlerin gerçekten iddia edilen kaynaktan çıkıp çıkmadığını her zaman doğrulamaz. Günlük kullanımda "ping" olarak bilinen **ICMP** protokolü de bu şekilde çalışır: bir cihaz hedefe erişim isteği (`Echo Request`) gönderir, hedef ise yanıt (`Echo Reply`) döner. Ancak protokolde bu yanıtın gerçekten doğru cihazdan geldiğini denetleyen bir kimlik doğrulama mekanizması bulunmaz.
+
+Bu çalışmada, `172.16.107.31` ve `172.16.107.25` IP adresli iki makine arasında normal ping trafiği akarken, ağdaki üçüncü bir makine (`172.16.107.32`) araya girerek kendini `172.16.107.31` gibi gösterir ve sahte ICMP paketleri üretir. İki tarafın iletişimine dışarıdan müdahale edilmesiyle **Ortadaki Adam (Man-in-the-Middle / MITM)** senaryosu gerçekleştirilmiş olur.
+
+## Saldırı Nasıl Tespit Edilir?
+Sahte paketler içerik bakımından gerçek trafiği birebir taklit etse de, IP başlığında yer alan **TTL (Time To Live / Yaşam Süresi)** değeri saldırıyı ele verir. Ağda dolaşan her paket bir TTL sayacı taşır ve geçtiği her yönlendirici veya ara düğümde bu sayı 1 azaltılır.
+
+Doğrudan hedefe ulaşan gerçek paket ile saldırganın makinesi üzerinden geçirilen paket farklı TTL değerlerine sahip olur. Trafik kayıtlarında aynı paketin farklı TTL değerleriyle tekrarlanması, iletişime üçüncü bir cihazın müdahale ettiğinin kanıtıdır.
+
+## Proje Dosyaları ve Ekran Görüntüleri Analizi
+
+### 1. Scapy Saldırı Kodu (Python)
+Saldırgan makine (`172.16.107.32`), Python **Scapy** kütüphanesi kullanarak kaynak IP adresini taklit eden (IP Spoofing) sahte bir ICMP yanıt paketi oluşturur ve hedefe gönderir:
+```python
+from scapy.all import IP, ICMP, send
+
+paket = IP(src="172.16.107.31", dst="172.16.107.25") / ICMP(type=0)
+send(paket, count=1)
