@@ -197,3 +197,49 @@ Bu doğrultuda `zlib.decompressobj()` kullanılarak boyut ve bütünlük denetim
 
 
 ----------------------------------------------------------------------------------------------------------------------------------------
+
+# HAFTA 11 Web Uygulama Güvenliği Zafiyetleri Laboratuvarı
+
+Bu çalışmada, yerel laboratuvar ortamında (`172.16.107.45:9005`) barındırılan hedef web uygulaması üzerinde en yaygın web güvenlik açıkları (Clickjacking, CSRF, IDOR, Reflected XSS, SQL Injection ve Session Fixation) test edilmiş, zafiyetlerin istismar edilebilirliği doğrulanmış ve her biri için savunma yöntemleri değerlendirilmiştir.
+
+---
+
+## 1. Clickjacking (UI Redressing)
+* **Zafiyetin Tanımı:** Hedef web sayfasının, saldırganın kontrolündeki başka bir sayfa içine görünmez veya yarı saydam bir `<iframe>` etiketiyle yerleştirilmesidir. Kullanıcı zararsız görünen bir öğeye tıkladığını düşünürken aslında arka plandaki gerçek sayfa üzerinde istenmeyen bir işlem gerçekleştirir.
+* **Test ve Doğrulama:** Harici bir HTML dosyası (`clickjacking_test.html`) hazırlanarak içine `http://172.16.107.45:9005/clickjacking/` adresini çağıran bir `<iframe>` eklendi. Çerçeve CSS üzerinden yarı saydam (`opacity: 0.40`) hale getirilerek test edildi. Hedef sayfanın harici bir çerçeve içinde sorunsuz biçimde yüklenmesi, uygulamada çerçeveleme (framing) kısıtlaması bulunmadığını gösterdi.
+* **Çözüm Önerisi:** Sunucu HTTP yanıt başlıklarına `X-Frame-Options: DENY` (veya `SAMEORIGIN`) ve modern tarayıcılar için `Content-Security-Policy: frame-ancestors 'self'` politikası eklenmelidir.
+
+---
+
+## 2. CSRF (Cross-Site Request Forgery)
+* **Zafiyetin Tanımı:** Kullanıcının hedef sitede aktif bir oturumu varken, saldırganın hazırladığı harici bir sayfa üzerinden kullanıcının bilgisi ve onayı dışında hedef uygulamaya yetkili istekler gönderilmesidir.
+* **Test ve Doğrulama:** Yerel bilgisayarda harici bir test sayfası (`csrf_test.html`) oluşturuldu ve içine `http://172.16.107.45:9005/csrf/` adresine gizli veri ile `POST` isteği atan bir form yerleştirildi. Sayfadaki **"Laboratuvar isteğini gönder"** butonuna tıklandığında sunucu doğrudan **"CSRF korumasız POST alındı"** yanıtını döndü. Farklı bir kaynaktan gelen isteğin doğrulama olmadan işlenmesi zafiyeti kanıtladı.
+* **Çözüm Önerisi:** Durum değiştiren tüm formlarda sunucu tarafından üretilen ve her istekte doğrulanan tekil **CSRF Token** kullanılmalı, oturum çerezlerine `SameSite=Strict` veya `SameSite=Lax` niteliği tanımlanmalıdır.
+
+---
+
+## 3. IDOR (Insecure Direct Object Reference)
+* **Zafiyetin Tanımı:** Uygulamanın veritabanındaki nesnelere doğrudan URL parametresi (örneğin `user_id`) üzerinden erişim sağlaması, ancak isteği yapan kullanıcının o kaydı görmeye yetkili olup olmadığını sunucu tarafında denetlememesidir.
+* **Test ve Doğrulama:** Tarayıcı üzerinden `http://172.16.107.45:9005/idor/?user_id=1` adresine istek gönderildi. Herhangi bir yetki kontrolüne takılmadan `1` numaralı kullanıcıya ait bilgiler (`Kullanıcı: nimda, Email: sametgumusaydin@gmail.com`) doğrudan görüntülendi. Parametre değerinin değiştirilmesiyle başka hesapların verilerine erişilebilmesi IDOR zafiyetini doğruladı.
+* **Çözüm Önerisi:** Her veri erişim isteğinde oturum açmış kullanıcının ilgili kaynağa yetkisi sunucu tarafında doğrulanmalı, tahmin edilebilir ardışık kimlikler yerine **UUID** gibi rastgele tanımlayıcılar kullanılmalıdır.
+
+---
+
+## 4. Reflected XSS (Cross-Site Scripting)
+* **Zafiyetin Tanımı:** Kullanıcıdan URL parametresi veya form aracılığıyla alınan girdinin, herhangi bir filtreleme veya HTML kaçış (escaping) işlemi uygulanmadan doğrudan web sayfasına yansıtılmasıdır. Bu durum saldırganın kurbanın tarayıcısında zararlı JavaScript kodu çalıştırmasına olanak tanır.
+* **Test ve Doğrulama:** `http://172.16.107.45:9005/xss/?comment=Merhaba` adresine gidildiğinde, `comment` parametresine yazılan değerin sayfaya doğrudan **"Yorum: Merhaba"** şeklinde yansıdığı görüldü. Girdinin temizlenmeden ekrana basılması, `<script>alert(1)</script>` gibi JavaScript payload'larının da doğrudan çalıştırılabileceğini ve Reflected XSS zafiyetinin mevcut olduğunu gösterdi.
+* **Çözüm Önerisi:** Kullanıcıdan gelen tüm veriler ekrana yazdırılmadan önce bağlama uygun şekilde kodlanmalı (HTML encoding) ve güçlü bir **Content-Security-Policy (CSP)** başlığı yapılandırılmalıdır.
+
+---
+
+## 5. SQL Injection (SQLi)
+* **Zafiyetin Tanımı:** Kullanıcı girdilerinin doğrudan veritabanı sorgusuna birleştirilmesi sonucunda saldırganın SQL sorgu yapısını manipüle ederek yetkisiz veri çekebilmesi veya kimlik doğrulamayı atlayabilmesidir.
+* **Test ve Doğrulama:** `http://172.16.107.45:9005/sql/?username=' OR '1'='1` şeklinde her zaman doğru dönen bir mantıksal ifade gönderildi. Uygulama girdiyi sorgu içinde doğrudan çalıştırdı ve veritabanındaki ilk kayıt olan `nimda` kullanıcısına ait hassas satırı (`pbkdf2_sha256` parola özeti, e-posta adresi ve yetki bayrakları dahil) ekrana döndürdü.
+* **Çözüm Önerisi:** Dinamik sorgu birleştirmelerinden kaçınılmalı, tüm veritabanı işlemlerinde **Parametreli Sorgular (Prepared Statements)** veya güvenli ORM yapıları kullanılmalıdır.
+
+---
+
+## 6. Session Fixation ve Yetkisiz Yönetim Paneli Erişimi
+* **Zafiyetin Tanımı:** Saldırganın giriş öncesinde belirlediği veya bildiği bir oturum kimliğinin (Session ID), kullanıcı sisteme giriş yaptıktan sonra yenilenmeden kullanılmaya devam etmesidir. Bu sayede saldırgan aynı oturum kimliğiyle kurbanın hesabını devralabilir.
+* **Test ve Doğrulama:** Giriş öncesindeki oturum kimliği korunarak sisteme giriş yapıldığında uygulamanın oturum kimliğini yenilemediği ve Session Fixation zafiyetine açık olduğu doğrulandı. Ardından zayıf korunan Django yönetim paneline (`http://172.16.107.45:9005/admin/`) `admin` yetkisiyle erişilerek **Authentication and Authorization → Users → Add user** adımlarıyla yeni bir hesap (`miraycobanoglu`) oluşturuldu ve kullanıcı listesinde tüm hesapların e-posta adresleriyle birlikte görüntülendiği teyit edildi.
+* **Çözüm Önerisi:** Kullanıcı girişi veya yetki değişikliği gerçekleştiğinde mevcut oturum kimliği mutlaka geçersiz kılınmalı ve sunucu tarafından yeni bir Session ID üretilmelidir.
