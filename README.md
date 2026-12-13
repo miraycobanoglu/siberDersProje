@@ -165,4 +165,35 @@ Bu projede, Python'un yerleşik `socket` ve `json` kütüphaneleri kullanılarak
 }
 ```
 
+----------------------------------------------------------------------------------------------------------------------------------
 
+# Hafta 10: Ağ Güvenliği, Veri Kodlama ve Güvenli Sıkıştırma Uygulamaları
+
+Bu çalışma, ağ iletişiminin üst katmanlarında (**Sunum** ve **Uygulama Katmanları**) veri güvenliğinin nasıl sağlandığını uygulamalı olarak göstermeyi amaçlar. Proje kapsamında şifreli ağ trafiğinin analizi, bellek taşması riskine karşı güvenli veri açma mekanizmaları ve web ortamında veri serileştirme/kodlama pratikleri bir arada ele alınmıştır.
+
+## 1. TLS Protokolü ve Wireshark ile Şifreli Trafik İncelemesi
+**Amaç:** İstemci ile sunucu arasındaki verilerin ağ üzerinde düz metin yerine şifreli olarak nasıl taşındığını gözlemlemek ve dinleme (sniffing) girişimlerine karşı TLS katmanının sağladığı korumayı doğrulamaktır.
+
+* **TLS 1.2 ve TCP 443:** HTTPS trafiğinin güvenli kanal üzerinden ve standart `443` portu aracılığıyla yürütülmesini sağlar.
+* **Application Data:** TLS el sıkışma (Handshake) süreci tamamlandıktan sonra taraflar arasında şifreli biçimde aktarılan gerçek uygulama verisidir.
+* **Wireshark Gözlemi:** Ethernet arayüzünden `tls` filtresi ile yakalanan paketler incelendiğinde, trafiğin şifrelendiği ve paket içeriğinin doğrudan okunamadığı teyit edilmiştir.
+
+## 2. Python `zlib` ile Güvenli Veri Açma (Decompression Bomb Koruması)
+**Amaç:** Güvenilmeyen kaynaklardan gelen sıkıştırılmış verilerin kontrolsüz açılmasıyla oluşan ve sistem belleğini tüketerek servisi kilitleyen **Decompression Bomb (Zip Bomb)** saldırılarına karşı savunma geliştirmektir.
+
+Bu doğrultuda `zlib.decompressobj()` kullanılarak boyut ve bütünlük denetimli bir açma (`safe_decompress`) yapısı kurulmuştur:
+* **`MAX_OUTPUT`:** Açılacak verinin ulaşabileceği üst bayt sınırını belirleyerek aşırı bellek kullanımını engeller.
+* **`eof`:** Sıkıştırılmış veri akışının eksiksiz biçimde sonlanıp sonlanmadığını doğrular; sınır aşımı veya eksik veri durumunda hata üretir.
+* **`unused_data`:** Sıkıştırılmış bloğun bitiminden sonra pakete eklenmiş beklenmeyen fazladan verileri yakalar.
+
+## 3. Tarayıcı Konsolu: API İstekleri, Serileştirme ve Veri Kodlama
+**Amaç:** Web uygulamalarında verinin istemci ile sunucu arasında taşınabilir formatlara nasıl dönüştürüldüğünü ve HTTP üzerinden nasıl iletildiğini pratik etmektir.
+
+* **HTTP İstekleri (`fetch` API):** `httpbin.org` servisi kullanılarak tarayıcı konsolundan **GET** ve JSON gövdeli **POST** istekleri gönderilmiş, dönen yanıtlar incelenmiştir.
+* **JSON Serileştirme:** `JSON.stringify()` ile JavaScript nesneleri metin formatına çevrilmiş, `JSON.parse()` ile yeniden nesneye dönüştürülmüştür.
+* **Veri Kodlama (Encoding):**
+  * `TextEncoder` ve `TextDecoder` ile metinlerin UTF-8 bayt dizisine (`Uint8Array`) dönüştürülmesi ve geri çözülmesi uygulanmıştır.
+  * `btoa()` ve `atob()` fonksiyonları ile Base64 kodlama ve çözümleme işlemleri test edilmiştir.
+
+
+----------------------------------------------------------------------------------------------------------------------------------------
