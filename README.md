@@ -134,3 +134,32 @@ from scapy.all import IP, ICMP, send
 
 paket = IP(src="172.16.107.31", dst="172.16.107.25") / ICMP(type=0)
 send(paket, count=1)
+```
+
+-----------------------------------------------------------------------------------------------------------------------
+
+# Hafta 9: TCP Client-Server İletişimi ve Wireshark Paket Analizi
+
+## Genel Bakış
+Bu projede, Python'un yerleşik `socket` ve `json` kütüphaneleri kullanılarak yerel ağ üzerinde çalışan bir **Client-Server (İstemci-Sunucu)** mimarisi geliştirilmiştir. İki uç nokta arasında kurulan TCP bağlantısı üzerinden JSON formatında matematiksel işlem istekleri gönderilmiş, sunucudan dönen yanıtlar alınmış ve bu iletişim süreci **Wireshark** ile yakalanarak paket düzeyinde incelenmiştir.
+
+## Proje Kapsamı
+* **Yerel İletişim:** Sunucu ve istemci aynı cihaz üzerinde, loopback arayüzü (`127.0.0.1`) ve `12345` numaralı port üzerinden haberleşir.
+* **JSON Veri Alışverişi:** İstek ve yanıt mesajları JSON formatında serileştirilerek byte dizisi halinde iletilir.
+* **Desteklenen İşlemler:** Sunucu tarafında toplama (`add`), çıkarma (`subtract`) ve çarpma (`multiply`) fonksiyonları tanımlanmıştır.
+* **Wireshark Trafik Analizi:** `tcp.port == 12345` filtresi ile yakalanan loopback trafiğinde TCP bağlantı kurulumu (`SYN`, `SYN-ACK`, `ACK`), veri aktarımı (`PSH, ACK`) ve bağlantı sonlandırma (`FIN, ACK`) aşamaları gözlemlenmiştir.
+
+## Kullanılan Teknolojiler
+* **Python 3** (`socket`, `json`)
+* **TCP (Transmission Control Protocol)**
+* **Wireshark** (Loopback trafik yakalama ve paket analizi)
+
+## Sistemin Çalışma Akışı
+1. `server.py` başlatılır, `127.0.0.1:12345` adresine bağlanır (`bind`) ve gelen bağlantıları dinlemeye (`listen`) başlar.
+2. `client.py` sunucuya bir TCP bağlantısı açar ve yapılacak işlemi JSON formatında gönderir:
+```json
+{
+    "func": "subtract",
+    "a": 5,
+    "b": 3
+}
